@@ -44,6 +44,9 @@ class PolicyPreparation:
     def command(self, targets):
         if self.started is None:
             return None
-        t = min(1.0, max(0.0, self.clock() - self.started) / 2.0)
+        t = max(0.0, self.clock() - self.started) / 2.0
         self.sequence += 1
+        # Recomputing a + (b - a) can round a clipped target past its limit.
+        if t >= 1.0:
+            return tuple(targets)
         return tuple(a + (b - a) * t for a, b in zip(self.targets, targets))

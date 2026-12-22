@@ -25,10 +25,16 @@ class GatewayOutput {
   bool owns(uint64_t epoch) const { return epoch_ && *epoch_ == epoch; }
   Joints command(const Joints &targets, uint64_t epoch, uint64_t ros) {
     if (!owns(epoch) || ros < started_) throw std::logic_error("Gateway output is not active");
-    const auto blend = std::min(1., (ros - started_) / 2e9);
-    Joints result{};
-    for (size_t i = 0; i < result.size(); ++i) result[i] = initial_[i] + blend * (targets[i] - initial_[i]);
     ++sequence_;
+    constexpr uint64_t blend_ns = 2000000000ULL;
+    const auto elapsed = ros - started_;
+    // Recomputing a + (b - a) can round a clipped target past its limit.
+    if (elapsed >= blend_ns) return targets;
+    const auto blend = static_cast<double>(elapsed) / blend_ns;
+    Joints result{};
+    for (size_t i = 0; i < result.size(); ++i) {
+      result[i] = initial_[i] + blend * (targets[i] - initial_[i]);
+    }
     return result;
   }
   const std::string &token() const { return token_; }
