@@ -1,4 +1,5 @@
 import json
+import math
 
 from marvin_policy_server.execution_preparation import PolicyPreparation
 import pytest
@@ -40,3 +41,23 @@ def test_expired_prepare_cannot_activate_and_bad_state_is_rejected():
         p.start()
     with pytest.raises(ValueError):
         p.prepare('new', payload(), released=True)
+
+
+@pytest.mark.parametrize('sign', [-1, 1])
+def test_completed_blend_preserves_exact_joint_limits_and_subsequent_targets(sign):
+    now = [10.0]
+    p = PolicyPreparation(range(12), clock=lambda: now[0])
+    state = json.loads(payload())
+    state['last_targets'] = [-0.65 * sign] * 12
+    p.prepare('epoch', json.dumps(state), released=True)
+    p.start()
+    targets = [1.623156204 * sign] * 12
+    now[0] = 11.999999999
+    assert all(v * sign < 1.623156204 for v in p.command(targets))
+    now[0] = 12.0
+    assert p.command(targets) == tuple(targets)
+    now[0] = 104.0
+    assert p.command(targets) == tuple(targets)
+    targets[11] = math.nextafter(targets[11], 2.0 * sign)
+    assert p.command(targets) == tuple(targets)
+    assert p.sequence == 4
